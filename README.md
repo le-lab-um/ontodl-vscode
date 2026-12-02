@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="images/logo.svg" width="96" alt="OntoDL+">
+<img src="images/logo.png" width="128" alt="OntoDL+">
 
 # OntoDL+
 
