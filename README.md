@@ -215,6 +215,10 @@ Contribution rules — branches, commit messages and pull requests — are in [`
 
 ## Team
 
-Developed by Grupo 4: Henrique Guimarães Pereira, João Machado Gonçalves and Carlos Diogo Fernandes Pina.
+Developed by Grupo 4 — Henrique Guimarães Pereira, João Machado Gonçalves and Carlos Diogo Fernandes Pina — within [LE-LAB-UM](https://le-lab-um.github.io/) (Language Engineering Lab, Universidade do Minho).
+
+## Report
+
+The lab hosts a short project page for this work: [A Language Server and VS Code Extension for OntoDL+](https://le-lab-um.github.io/ontodl-vscode.html). The full write-up is available as a [PDF report](https://le-lab-um.github.io/assets/publications/ontodl-vscode-report.pdf).
 
 Released under the [MIT License](LICENSE).
