@@ -9,7 +9,7 @@
 		"Carlos Diogo Fernandes Pina <pg61135@alunos.uminho.pt>"
 	],
 	"license": "MIT",
-	"version": "1.1.0",
+	"version": "1.1.1",
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/le-lab-um/ontodl-vscode"
@@ -17,6 +17,7 @@
 	"bugs": {
 		"url": "https://github.com/le-lab-um/ontodl-vscode/issues"
 	},
+	"icon": "images/icon.png",
 	"publisher": "le-lab-um",
 	"categories": [
 		"Programming Languages"
