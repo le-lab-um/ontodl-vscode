@@ -111,4 +111,47 @@ restricoes {
 
 		assert.ok(analyze(source).diagnostics.length > 0);
 	});
+
+	void test('keeps analyzing while an example is still being typed', () => {
+		const fixtureNames = [
+			'template.odlp',
+			'mapa.odlp',
+			'mapaWithGroup.odlp',
+			'mapaWithProps.odlp',
+			'mapaWithAtribs.odlp'
+		];
+
+		for (const fixtureName of fixtureNames) {
+			const source = fs.readFileSync(path.resolve(
+				__dirname,
+				'../../test/fixtures',
+				fixtureName
+			), 'utf8');
+			for (let end = 0; end <= source.length; end++) {
+				const result = analyze(source.slice(0, end));
+				assert.ok(Array.isArray(result.diagnostics), fixtureName);
+				assert.ok(
+					Array.isArray(result.semanticDiagnostics),
+					fixtureName
+				);
+			}
+		}
+
+		const atribs = fs.readFileSync(path.resolve(
+			__dirname,
+			'../../test/fixtures',
+			'mapaWithAtribs.odlp'
+		), 'utf8');
+		const cut = atribs.indexOf('relacoes {');
+		const midway = analyze(atribs.slice(0, cut + 'relacoes { tem'.length));
+		assert.ok(midway.symbols.concepts.has('Cidade'));
+		assert.ok(midway.symbols.concepts.has('Ligação'));
+
+		const partial = 'Ontologia demo\n'
+			+ 'atributos {\n    distância\n'
+			+ 'conceitos { Cidade[nome,\n'
+			+ 'triplos { brg = iof => Cidade[nome=';
+		assert.ok(analyze(partial).diagnostics.length > 0);
+		assert.equal(analyze('Ontologia').symbols.ontology, undefined);
+	});
 });
