@@ -67,14 +67,18 @@ async function createProject(): Promise<void> {
 		return;
 	}
 
-	const selection = await vscode.window.showInformationMessage(
-		`OntoDL+ project "${name}" created.`,
-		'Open Project',
-		'Open main.odlp'
+	void vscode.window.showInformationMessage(
+		`OntoDL+ project "${name}" created.`
 	);
-	if (selection === 'Open Project') {
-		await vscode.commands.executeCommand('vscode.openFolder', project);
-	} else if (selection === 'Open main.odlp') {
-		await vscode.window.showTextDocument(sourceFile);
+	try {
+		await vscode.commands.executeCommand(
+			'vscode.openFolder',
+			project,
+			{ forceNewWindow: true }
+		);
+	} catch (error) {
+		void vscode.window.showErrorMessage(
+			`OntoDL+ project "${name}" was created, but it could not be opened in a new window: ${String(error)}`
+		);
 	}
 }
