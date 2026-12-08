@@ -148,8 +148,11 @@ class DiagnosticSem extends OntoDLPlusListener {
 	};
 
 	public override enterHeader = (ctx: HeaderContext): void => {
-		const id = ctx.IDENTIFIER();
+		const id = this.optional(ctx.IDENTIFIER());
 		const name = this.span(id);
+		if (!id || !name) {
+			return;
+		}
 		const body = this.ontologySpan ?? this.ruleSpan(ctx);
 		this.ontology = {
 			name: id.getText(),
@@ -163,45 +166,55 @@ class DiagnosticSem extends OntoDLPlusListener {
 	public override enterAttributesSection = (
 		ctx: AttributesSectionContext
 	): void => {
-		this.addSection(ctx, 'attributes', ctx.attributesKeyword().getText());
+		const name = this.sectionName(ctx.attributesKeyword());
+		if (name) {
+			this.addSection(ctx, 'attributes', name);
+		}
 	};
 
 	public override enterConceptsSection = (
 		ctx: ConceptsSectionContext
 	): void => {
-		this.addSection(ctx, 'concepts', ctx.conceptsKeyword().getText());
+		const name = this.sectionName(ctx.conceptsKeyword());
+		if (name) {
+			this.addSection(ctx, 'concepts', name);
+		}
 	};
 
 	public override enterIndividualsSection = (
 		ctx: IndividualsSectionContext
 	): void => {
-		this.addSection(
-			ctx,
-			'individuals',
-			ctx.individualsKeyword().getText()
-		);
+		const name = this.sectionName(ctx.individualsKeyword());
+		if (name) {
+			this.addSection(ctx, 'individuals', name);
+		}
 	};
 
 	public override enterRelationsSection = (
 		ctx: RelationsSectionContext
 	): void => {
-		this.addSection(ctx, 'relations', ctx.relationsKeyword().getText());
+		const name = this.sectionName(ctx.relationsKeyword());
+		if (name) {
+			this.addSection(ctx, 'relations', name);
+		}
 	};
 
 	public override enterTriplesSection = (
 		ctx: TriplesSectionContext
 	): void => {
-		this.addSection(ctx, 'triples', ctx.triplesKeyword().getText());
+		const name = this.sectionName(ctx.triplesKeyword());
+		if (name) {
+			this.addSection(ctx, 'triples', name);
+		}
 	};
 
 	public override enterRestrictionsSection = (
 		ctx: RestrictionsSectionContext
 	): void => {
-		this.addSection(
-			ctx,
-			'restrictions',
-			ctx.restrictionsKeyword().getText()
-		);
+		const name = this.sectionName(ctx.restrictionsKeyword());
+		if (name) {
+			this.addSection(ctx, 'restrictions', name);
+		}
 	};
 
 	public override enterConcept = (ctx: ConceptContext): void => {
@@ -243,7 +256,11 @@ class DiagnosticSem extends OntoDLPlusListener {
 	public override enterAttributeDeclaration = (
 		ctx: AttributeDeclarationContext
 	): void => {
-		const type = this.readType(ctx.type());
+		const typeNode = this.optional(ctx.type());
+		if (!typeNode) {
+			return;
+		}
+		const type = this.readType(typeNode);
 		this.declare(this.attributes, ctx.IDENTIFIER(), (name, span) => ({
 			name,
 			kind: 'attribute',
@@ -255,7 +272,10 @@ class DiagnosticSem extends OntoDLPlusListener {
 	public override enterAttributeReference = (
 		ctx: AttributeReferenceContext
 	): void => {
-		const id = ctx.IDENTIFIER();
+		const id = this.optional(ctx.IDENTIFIER());
+		if (!id) {
+			return;
+		}
 		const name = id.getText();
 		const typeNode = ctx.type();
 		if (!typeNode) {
@@ -268,12 +288,16 @@ class DiagnosticSem extends OntoDLPlusListener {
 
 		const type = this.readType(typeNode);
 		const previous = this.attributes.get(name);
+		const located = this.span(id);
 		if (!previous) {
+			if (!located) {
+				return;
+			}
 			this.attributes.set(name, {
 				name,
 				kind: 'attribute',
 				type,
-				...this.span(id)
+				...located
 			});
 			return;
 		}
@@ -404,7 +428,10 @@ class DiagnosticSem extends OntoDLPlusListener {
 	public override enterAttributeInstance = (
 		ctx: AttributeInstanceContext
 	): void => {
-		const id = ctx.IDENTIFIER();
+		const id = this.optional(ctx.IDENTIFIER());
+		if (!id) {
+			return;
+		}
 		const name = id.getText();
 		this.recordUse(id, 'attribute');
 		const attribute = this.attributes.get(name);
@@ -413,8 +440,9 @@ class DiagnosticSem extends OntoDLPlusListener {
 			return;
 		}
 
-		const token = this.atomToken(ctx.atom());
-		if (!token || this.valueMatches(attribute.type, ctx.atom())) {
+		const atom = this.optional(ctx.atom());
+		const token = this.atomToken(atom);
+		if (!atom || !token || this.valueMatches(attribute.type, atom)) {
 			return;
 		}
 		this.report(
@@ -446,9 +474,10 @@ class DiagnosticSem extends OntoDLPlusListener {
 			return;
 		}
 		for (const item of instances.attributeInstance()) {
-			const id = item.IDENTIFIER();
-			const atom = item.atom();
-			if (!atom) {
+			const id = this.optional(item.IDENTIFIER());
+			const atom = this.optional(item.atom());
+			const located = this.span(id);
+			if (!id || !atom || !located) {
 				continue;
 			}
 			const value = writtenValue(atom);
@@ -457,24 +486,26 @@ class DiagnosticSem extends OntoDLPlusListener {
 				continue;
 			}
 			this.assignmentKeys.add(key);
-			const end = atom.stop?.stop ?? id.getSymbol().stop;
+			const end = atom.stop?.stop ?? located.end - 1;
 			this.assignments.push({
 				owner: owner.getText(),
 				attribute: id.getText(),
 				value,
-				start: id.getSymbol().start,
+				start: located.start,
 				end: end + 1
 			});
 		}
 	}
 
 	private recordFact(
-		subject: TerminalNode,
+		subject: TerminalNode | null,
 		relation: TripleRelationContext,
-		object: TerminalNode
+		object: TerminalNode | null
 	): void {
 		const name = relationText(relation);
-		if (!name) {
+		const start = this.span(subject);
+		const end = this.span(object);
+		if (!subject || !object || !name || !start || !end) {
 			return;
 		}
 		const key = `${subject.getText()}\0${name}\0${object.getText()}`;
@@ -487,12 +518,15 @@ class DiagnosticSem extends OntoDLPlusListener {
 			relation: name,
 			object: object.getText(),
 			builtin: builtinLink(relation),
-			start: subject.getSymbol().start,
-			end: object.getSymbol().stop + 1
+			start: start.start,
+			end: end.end
 		});
 	}
 
-	private checkEntity(id: TerminalNode): void {
+	private checkEntity(id: TerminalNode | null): void {
+		if (!id || !this.span(id)) {
+			return;
+		}
 		this.recordUse(id, 'entity');
 		if (!this.isDeclaredEntity(id)) {
 			this.report('warning', id, `${id.getText()} not declared`);
@@ -506,9 +540,13 @@ class DiagnosticSem extends OntoDLPlusListener {
 
 	private declare<T extends { kind: NameUse['kind'] }>(
 		symbols: Map<string, T>,
-		id: TerminalNode,
+		id: TerminalNode | null,
 		create: (name: string, span: SourceSpan) => T
 	): T | undefined {
+		const located = this.span(id);
+		if (!id || !located) {
+			return undefined;
+		}
 		const name = id.getText();
 		const previous = symbols.get(name);
 		if (previous) {
@@ -516,7 +554,7 @@ class DiagnosticSem extends OntoDLPlusListener {
 			this.recordUse(id, previous.kind);
 			return undefined;
 		}
-		const symbol = create(name, this.span(id));
+		const symbol = create(name, located);
 		symbols.set(name, symbol);
 		return symbol;
 	}
@@ -529,14 +567,37 @@ class DiagnosticSem extends OntoDLPlusListener {
 		this.sections.push({ kind, name, ...this.ruleSpan(ctx) });
 	}
 
-	private recordUse(id: TerminalNode, kind: NameUse['kind']): void {
-		this.uses.push({ name: id.getText(), kind, ...this.span(id) });
+	private recordUse(id: TerminalNode | null, kind: NameUse['kind']): void {
+		const located = this.span(id);
+		if (!id || !located) {
+			return;
+		}
+		this.uses.push({ name: id.getText(), kind, ...located });
 	}
 
-	private span(id: TerminalNode): SourceSpan {
+	// The generated getters assert that a required token is present.
+	// While the file is incomplete, error recovery enters the rule
+	// without that token, so the getter is null at runtime.
+	private optional<T>(value: T): T | undefined {
+		return (value) ?? undefined;
+	}
+
+	private sectionName(
+		keyword: { getText(): string } | null
+	): string | undefined {
+		return keyword?.getText();
+	}
+
+	private span(
+		id: TerminalNode | null | undefined
+	): SourceSpan | undefined {
+		const symbol = id?.getSymbol();
+		if (!symbol || symbol.start < 0) {
+			return undefined;
+		}
 		return {
-			start: id.getSymbol().start,
-			end: id.getSymbol().stop + 1
+			start: symbol.start,
+			end: Math.max(symbol.start, symbol.stop + 1)
 		};
 	}
 
@@ -581,19 +642,27 @@ class DiagnosticSem extends OntoDLPlusListener {
 		return token !== null && type.values.includes(token.getText());
 	}
 
-	private atomToken(atom: AtomContext): TerminalNode | null {
+	private atomToken(
+		atom: AtomContext | null | undefined
+	): TerminalNode | null {
+		if (!atom) {
+			return null;
+		}
 		return atom.STRING() ?? atom.NUMBER() ?? atom.IDENTIFIER();
 	}
 
 	private report(
 		severity: DiagnosticSeverity,
-		id: TerminalNode,
+		id: TerminalNode | null,
 		message: string
 	): void {
+		const located = this.span(id);
+		if (!located) {
+			return;
+		}
 		this.diagnostics.push({
 			severity,
-			start: id.getSymbol().start,
-			end: id.getSymbol().stop + 1,
+			...located,
 			message
 		});
 	}
